@@ -4,28 +4,50 @@
 
 ## Descripción
 
-WhereIsIt permite a los estudiantes publicar, buscar y reclamar objetos perdidos o encontrados dentro de la universidad. Cada publicación incluye una foto del objeto y su ubicación en un mapa, y la lista se puede filtrar por categoría, estado, zona y fecha para ayudar a que cada objeto regrese a su dueño.
+WhereIsIt permite a los estudiantes publicar, buscar y reclamar objetos perdidos o encontrados dentro de la universidad. Cada publicación incluye su categoría, zona del campus y fecha, y la lista se puede filtrar y buscar para ayudar a que cada objeto regrese a su dueño.
 
 ## Integrante
 
-- **Francisco Quirós Alvarado**
+- **Franco** (proyecto individual)
+
+## Demo en video
+
+[Ver demo de la aplicación](PEGAR_LINK_DEL_VIDEO_AQUI)
 
 ## Tecnologías
 
 - Lenguaje: Kotlin
 - IDE: Android Studio
-- Mapa: Google Maps SDK (por definir)
-- Almacenamiento de datos: Base de datos (por definir)
+- Interfaz: Views con XML y Material Components
+- Base de datos: Room (SQLite) con KSP
+- Asincronía: corrutinas y Flow
+- Arquitectura: capas `domain`, `data` y `viewmodel`, con un `ViewModel` y un repositorio por interfaz
+- Idiomas: inglés (por defecto) y español
+- SDK mínimo: 33
 
-## Funcionalidades
+## Estado del proyecto
 
-| Requisito del curso              | Cómo se cubre en WhereIsIt                                                     |
-| -------------------------------- | ------------------------------------------------------------------------------ |
-| CRUD                             | Crear, ver, editar y eliminar publicaciones de objetos perdidos o encontrados  |
-| Lista con filtros personalizados | Filtros por estado, categoría, zona del campus y fecha, más búsqueda por texto |
-| Cámara o galería                 | Foto del objeto al publicar, tomada con la cámara o elegida de la galería      |
-| Dialog                           | Confirmar eliminación, reclamar un objeto y marcar como entregado              |
-| Mapa                             | Selección del lugar al publicar y pantalla con marcadores de todos los objetos |
+### Funcionalidades completadas
+
+| Requisito del curso | Cómo se cubre en WhereIsIt |
+|---|---|
+| CRUD | Crear, ver, editar y eliminar publicaciones, todo desde `ItemFormActivity` |
+| Base de datos | Las publicaciones se guardan en una base de datos Room y se conservan al cerrar la app |
+| Dialog | Confirmación antes de actualizar y antes de eliminar una publicación, y diálogo para pedir el nombre del usuario al iniciar |
+| Búsqueda en modo edición | Buscador por título en el formulario: al encontrar una publicación propia, la pantalla pasa a modo edición |
+| Lista con filtros | Inicio con búsqueda por texto y filtros por estado, categoría, zona y fecha |
+| Mis publicaciones | Lista de las publicaciones del usuario con botones para editar y eliminar |
+| Navegación | Botón "Publicar" y barra inferior entre Inicio, Mapa y Mis publicaciones |
+| Idiomas | Todos los textos en `strings.xml`, en inglés y español |
+
+### Funcionalidades pendientes
+
+- Mapa con marcadores y selección del lugar en el mapa (por ahora el formulario usa coordenadas por defecto del campus)
+- Tomar o elegir una foto con la cámara o la galería
+- Pantalla de detalle de la publicación
+- Reclamar un objeto (diálogo de reclamo y su almacenamiento)
+- Marcar una publicación como entregada
+- Mostrar la foto de cada objeto en las listas
 
 ## Mockups
 
@@ -74,7 +96,7 @@ Los mockups siguen las guías de Material Design para Android.
 - Estados identificados con color y texto (perdido, encontrado, entregado), sin depender solo del color.
 - Confirmación mediante dialog en las acciones destructivas.
 - Filtros visibles como chips, fáciles de activar con el pulgar.
-- Formulario corto con selector "Lo perdí / Lo encontré" y lugar elegido directamente en el mapa.
+- Formulario corto con selector "Lo perdí / Lo encontré".
 
 ## Posibles mejoras futuras
 
@@ -82,4 +104,10 @@ Los mockups siguen las guías de Material Design para Android.
 - Notificaciones cuando se publique un objeto parecido al que perdiste
 - Chat entre quien encontró el objeto y quien lo perdió
 - Soporte para varias sedes o universidades
-- Mostrar la ubicación actual del usuario.
+
+## Flujo de trabajo en el repositorio
+
+- La rama `main` está protegida: no se permiten commits ni push directos.
+- Todo avance se entrega mediante Pull Request.
+- Cada Pull Request requiere la aprobación de 1 code review (el profesor) antes de hacer merge.
+- Los avances se entregan según las asignaciones del profesor.

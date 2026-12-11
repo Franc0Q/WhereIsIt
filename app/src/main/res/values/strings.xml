@@ -138,4 +138,10 @@
     <string name="message_item_updated">Post updated</string>
     <string name="category_bottles">Bottles</string>
     <string name="form_location_value">%1$s, %2$s</string>
+
+    <!-- New strings for task #6 -->
+    <string name="item_info_format">%1$s · %2$s</string>
+    <string name="item_category_format">Category: %1$s</string>
+    <string name="filter_date_week">Last 7 days</string>
+    <string name="filter_date_month">Last 30 days</string>
 </resources>

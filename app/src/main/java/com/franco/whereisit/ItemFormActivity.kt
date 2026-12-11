@@ -2,32 +2,39 @@ package com.franco.whereisit
 
 import android.app.DatePickerDialog
 import android.os.Bundle
+import android.view.View
 import android.widget.ArrayAdapter
 import android.widget.ImageButton
 import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
+import androidx.annotation.StringRes
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
-import com.franco.whereisit.data.memory.MemoryDataRepository
+import androidx.lifecycle.lifecycleScope
 import com.franco.whereisit.domain.model.CampusZone
 import com.franco.whereisit.domain.model.Coordinates
 import com.franco.whereisit.domain.model.ItemCategory
 import com.franco.whereisit.domain.model.ItemStatus
+import com.franco.whereisit.domain.model.LostItem
 import com.franco.whereisit.util.EXTRA_ITEM_ID
 import com.franco.whereisit.util.Util
-import com.franco.whereisit.viewmodel.ItemFormViewModel
+import com.franco.whereisit.viewmodel.ItemViewModel
 import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.button.MaterialButtonToggleGroup
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.textfield.MaterialAutoCompleteTextView
 import com.google.android.material.textfield.TextInputEditText
+import kotlinx.coroutines.launch
 import java.time.LocalDate
 
 class ItemFormActivity : AppCompatActivity() {
 
-    private lateinit var viewModel: ItemFormViewModel
+    private val itemViewModel: ItemViewModel by viewModels {
+        ItemViewModel.Factory(application)
+    }
 
     private lateinit var toolbar: MaterialToolbar
     private lateinit var etSearch: TextInputEditText
@@ -40,6 +47,11 @@ class ItemFormActivity : AppCompatActivity() {
     private lateinit var etDate: TextInputEditText
     private lateinit var btnSave: MaterialButton
     private lateinit var btnDelete: MaterialButton
+
+    // Not null when we are editing an existing post
+    private var editingItem: LostItem? = null
+    private var coordinates: Coordinates? = null
+    private var photoUri: String? = null
 
     private var selectedCategory = ItemCategory.OTHER
     private var selectedZone = CampusZone.OTHER
@@ -54,8 +66,6 @@ class ItemFormActivity : AppCompatActivity() {
             v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom)
             insets
         }
-
-        viewModel = ItemFormViewModel(MemoryDataRepository())
 
         toolbar = findViewById(R.id.toolbar_form)
         etSearch = findViewById(R.id.etSearch_form)
@@ -83,43 +93,17 @@ class ItemFormActivity : AppCompatActivity() {
 
         val itemId = intent.getStringExtra(EXTRA_ITEM_ID)
         if (!itemId.isNullOrBlank()) {
-            loadItem(itemId)
+            loadItemById(itemId)
         }
     }
 
-    private fun categoryLabel(category: ItemCategory): String {
-        return getString(when (category) {
-                ItemCategory.BACKPACK -> R.string.category_backpack
-                ItemCategory.KEYS -> R.string.category_keys
-                ItemCategory.PHONE -> R.string.category_phone
-                ItemCategory.DOCUMENTS -> R.string.category_documents
-                ItemCategory.WALLET -> R.string.category_wallet
-                ItemCategory.CLOTHES -> R.string.category_clothing
-                ItemCategory.ELECTRONICS -> R.string.category_electronics
-                ItemCategory.OTHER -> R.string.category_other
-                ItemCategory.BOTTLES -> R.string.category_bottles
-        }
-        )
-    }
-
-    private fun zoneLabel(zone: CampusZone): String {
-        return getString(when (zone) {
-            CampusZone.LIBRARY -> R.string.zone_library
-            CampusZone.CAFETERIA -> R.string.zone_cafeteria
-            CampusZone.BUILDING_A -> R.string.zone_building_a
-            CampusZone.BUILDING_B -> R.string.zone_building_b
-            CampusZone.GYM -> R.string.zone_gym
-            CampusZone.PARKING -> R.string.zone_parking
-            CampusZone.OTHER -> R.string.zone_other
-            }
-        )
-    }
+    // ---------- Dropdowns ----------
 
     private fun setupDropdowns() {
         val categories = ItemCategory.entries
         actCategory.setAdapter(
             ArrayAdapter(this, android.R.layout.simple_list_item_1,
-                categories.map { categoryLabel(it) })
+                categories.map { Util.categoryLabel(this, it) })
         )
         actCategory.setOnItemClickListener { _, _, position, _ ->
             selectedCategory = categories[position]
@@ -128,12 +112,14 @@ class ItemFormActivity : AppCompatActivity() {
         val zones = CampusZone.entries
         actZone.setAdapter(
             ArrayAdapter(this, android.R.layout.simple_list_item_1,
-                zones.map { zoneLabel(it) })
+                zones.map { Util.zoneLabel(this, it) })
         )
         actZone.setOnItemClickListener { _, _, position, _ ->
             selectedZone = zones[position]
         }
     }
+
+    // ---------- Date and location ----------
 
     private fun showDatePickerDialog() {
         val dialog = DatePickerDialog(
@@ -150,49 +136,63 @@ class ItemFormActivity : AppCompatActivity() {
         dialog.show()
     }
 
-    // Placeholder until the map task: uses the default campus coordinates
-    private fun showLocation(coordinates: Coordinates) {
+    private fun showLocation(location: Coordinates) {
         etLocation.setText(
             getString(
                 R.string.form_location_value,
-                coordinates.latitude.toString(),
-                coordinates.longitude.toString()
+                location.latitude.toString(),
+                location.longitude.toString()
             )
         )
     }
 
+    // The map will not be implemented: the default campus coordinates are used
     private fun pickLocation() {
-        val coordinates = Coordinates(Util.DEFAULT_LATITUDE, Util.DEFAULT_LONGITUDE)
-        viewModel.coordinates = coordinates
-        showLocation(coordinates)
+        val location = Coordinates(Util.DEFAULT_LATITUDE, Util.DEFAULT_LONGITUDE)
+        coordinates = location
+        showLocation(location)
     }
 
     // ---------- Search / Read ----------
 
     private fun searchItem(query: String) {
         if (query.isBlank()) return
-        val item = viewModel.searchByTitle(query)
-        if (item == null) {
-            Toast.makeText(this, getString(R.string.detail_not_found), Toast.LENGTH_LONG).show()
-        } else {
-            loadItem(item.id)
+        val user = Util.getCurrentUser(this) ?: return
+        lifecycleScope.launch {
+            val item = itemViewModel.searchByTitle(query, user.id)
+            if (item == null) {
+                Toast.makeText(this@ItemFormActivity, getString(R.string.detail_not_found),
+                    Toast.LENGTH_LONG).show()
+            } else {
+                fillForm(item)
+            }
         }
     }
 
-    private fun loadItem(id: String) {
-        if (!viewModel.loadItem(id)) {
-            Toast.makeText(this, getString(R.string.detail_not_found), Toast.LENGTH_LONG).show()
-            return
+    private fun loadItemById(id: String) {
+        lifecycleScope.launch {
+            val item = itemViewModel.getItemById(id)
+            if (item == null) {
+                Toast.makeText(this@ItemFormActivity, getString(R.string.detail_not_found),
+                    Toast.LENGTH_LONG).show()
+            } else {
+                fillForm(item)
+            }
         }
-        val item = viewModel.editingItem ?: return
+    }
+
+    private fun fillForm(item: LostItem) {
+        editingItem = item
+        coordinates = item.coordinates
+        photoUri = item.photoUri
 
         etTitle.setText(item.title)
         etDescription.setText(item.description)
 
         selectedCategory = item.category
-        actCategory.setText(categoryLabel(item.category), false)
+        actCategory.setText(Util.categoryLabel(this, item.category), false)
         selectedZone = item.zone
-        actZone.setText(zoneLabel(item.zone), false)
+        actZone.setText(Util.zoneLabel(this, item.zone), false)
 
         selectedDate = item.eventDate
         etDate.setText(Util.formatDate(selectedDate))
@@ -207,8 +207,18 @@ class ItemFormActivity : AppCompatActivity() {
 
     // ---------- Create / Update ----------
 
+    @StringRes
+    private fun validate(title: String, description: String): Int? {
+        return when {
+            title.trim().length < Util.MIN_TITLE_LENGTH -> R.string.error_title_required
+            description.isBlank() -> R.string.error_description_required
+            coordinates == null -> R.string.error_location_required
+            else -> null
+        }
+    }
+
     private fun currentStatus(): ItemStatus {
-        val existing = viewModel.editingItem
+        val existing = editingItem
         if (existing != null && existing.status == ItemStatus.DELIVERED) {
             return ItemStatus.DELIVERED
         }
@@ -220,13 +230,13 @@ class ItemFormActivity : AppCompatActivity() {
         val title = etTitle.text.toString()
         val description = etDescription.text.toString()
 
-        val error = viewModel.validate(title, description)
+        val error = validate(title, description)
         if (error != null) {
             Toast.makeText(this, getString(error), Toast.LENGTH_LONG).show()
             return
         }
 
-        if (viewModel.editingItem != null) {
+        if (editingItem != null) {
             confirmUpdate(title, description)
         } else {
             saveItem(title, description)
@@ -243,30 +253,62 @@ class ItemFormActivity : AppCompatActivity() {
     }
 
     private fun saveItem(title: String, description: String) {
-        val isEditing = viewModel.editingItem != null
-        val saved = viewModel.saveItem(
-            title, description, selectedCategory, currentStatus(), selectedZone, selectedDate
-        )
-        if (!saved) {
-            // There is no current user yet
+        val user = Util.getCurrentUser(this)
+        val location = coordinates
+        if (user == null || location == null) {
             Toast.makeText(this, getString(R.string.error_name_required), Toast.LENGTH_LONG).show()
             return
         }
-        val message = if (isEditing) R.string.message_item_updated else R.string.message_item_saved
-        Toast.makeText(this, getString(message), Toast.LENGTH_LONG).show()
-        cleanScreen()
+
+        val existing = editingItem
+        if (existing == null) {
+            val item = LostItem(
+                title = title.trim(),
+                description = description.trim(),
+                category = selectedCategory,
+                status = currentStatus(),
+                zone = selectedZone,
+                coordinates = location,
+                photoUri = photoUri,
+                eventDate = selectedDate,
+                createdDate = LocalDate.now(),
+                authorId = user.id,
+                authorName = user.name
+            )
+            itemViewModel.saveItem(item) {
+                Toast.makeText(this, getString(R.string.message_item_saved), Toast.LENGTH_LONG).show()
+                cleanScreen()
+            }
+        } else {
+            val updated = existing.copy(
+                title = title.trim(),
+                description = description.trim(),
+                category = selectedCategory,
+                status = currentStatus(),
+                zone = selectedZone,
+                coordinates = location,
+                photoUri = photoUri,
+                eventDate = selectedDate
+            )
+            itemViewModel.updateItem(updated) {
+                Toast.makeText(this, getString(R.string.message_item_updated), Toast.LENGTH_LONG).show()
+                cleanScreen()
+            }
+        }
     }
 
     // ---------- Delete ----------
 
     private fun confirmDelete() {
+        val existing = editingItem ?: return
         MaterialAlertDialogBuilder(this)
             .setTitle(R.string.dialog_delete_title)
             .setMessage(R.string.dialog_delete_message)
             .setPositiveButton(R.string.action_delete) { _, _ ->
-                viewModel.deleteItem()
-                Toast.makeText(this, getString(R.string.message_item_deleted), Toast.LENGTH_LONG).show()
-                cleanScreen()
+                itemViewModel.removeItem(existing.id) {
+                    Toast.makeText(this, getString(R.string.message_item_deleted), Toast.LENGTH_LONG).show()
+                    cleanScreen()
+                }
             }
             .setNegativeButton(R.string.action_cancel, null)
             .show()
@@ -277,11 +319,13 @@ class ItemFormActivity : AppCompatActivity() {
     private fun setEditMode(isEditMode: Boolean) {
         toolbar.title = getString(if (isEditMode) R.string.form_title_edit else R.string.form_title_new)
         btnSave.text = getString(if (isEditMode) R.string.action_save else R.string.action_publish)
-        btnDelete.visibility = if (isEditMode) android.view.View.VISIBLE else android.view.View.GONE
+        btnDelete.visibility = if (isEditMode) View.VISIBLE else View.GONE
     }
 
     private fun cleanScreen() {
-        viewModel.reset()
+        editingItem = null
+        coordinates = null
+        photoUri = null
         selectedCategory = ItemCategory.OTHER
         selectedZone = CampusZone.OTHER
         selectedDate = LocalDate.now()
@@ -290,8 +334,8 @@ class ItemFormActivity : AppCompatActivity() {
         etTitle.setText("")
         etDescription.setText("")
         etLocation.setText("")
-        actCategory.setText(categoryLabel(selectedCategory), false)
-        actZone.setText(zoneLabel(selectedZone), false)
+        actCategory.setText(Util.categoryLabel(this, selectedCategory), false)
+        actZone.setText(Util.zoneLabel(this, selectedZone), false)
         etDate.setText(Util.formatDate(selectedDate))
         toggleType.check(R.id.btnTypeLost_form)
         setEditMode(false)
