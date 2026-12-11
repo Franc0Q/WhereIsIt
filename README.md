@@ -8,11 +8,11 @@ WhereIsIt permite a los estudiantes publicar, buscar y reclamar objetos perdidos
 
 ## Integrante
 
-- **Franco** (proyecto individual)
+- **Francisco José Quirós Alvarado** (proyecto individual)
 
 ## Demo en video
 
-[Ver demo de la aplicación](PEGAR_LINK_DEL_VIDEO_AQUI)
+[Ver demo de la aplicación]([PEGAR_LINK_DEL_VIDEO_AQUI](https://youtu.be/RMDLrk6I0Tc))
 
 ## Tecnologías
 
