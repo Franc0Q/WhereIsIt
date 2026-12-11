@@ -12,7 +12,7 @@ WhereIsIt permite a los estudiantes publicar, buscar y reclamar objetos perdidos
 
 ## Demo en video
 
-[Ver demo de la aplicación]([PEGAR_LINK_DEL_VIDEO_AQUI](https://youtu.be/RMDLrk6I0Tc))
+[Ver demo de la aplicación](https://youtu.be/RMDLrk6I0Tc)
 
 ## Tecnologías
 
